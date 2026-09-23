@@ -201,10 +201,14 @@ export default function PatientPortalScreen({
     onGoToHistory(token, patientName, patientStatus, allAnalyses);
   };
 
-  const fetchPortalData = async (activeToken?: string) => {
+  const fetchPortalData = async (activeToken?: string, isInitialMount = false) => {
     setLoadingData(true);
     try {
       const currentToken = activeToken || (await getAuthToken()) || token;
+      if (!currentToken) {
+        setIsLoggedIn(false);
+        return;
+      }
       const res = await fetchWithAuth(`${BASE_URL}/api/portal/dashboard`, {
         method: 'GET',
         headers: currentToken
@@ -278,7 +282,9 @@ export default function PatientPortalScreen({
         await clearAuthTokens();
         setToken('');
         setIsLoggedIn(false);
-        showAlert('warning', 'Session Expired', 'Please log in again.');
+        if (!isInitialMount) {
+          showAlert('warning', 'Session Expired', 'Please log in again.');
+        }
       }
     } catch (e) {
       console.error('fetchPortalData error:', e);
@@ -460,8 +466,9 @@ export default function PatientPortalScreen({
       const storedToken = await AsyncStorage.getItem('auth_token');
       if (storedToken) {
         setToken(storedToken);
-        setIsLoggedIn(true);
-        fetchPortalData(storedToken);
+        fetchPortalData(storedToken, true);
+      } else {
+        setIsLoggedIn(false);
       }
     };
     loadSession();
@@ -491,7 +498,7 @@ export default function PatientPortalScreen({
       await saveAuthTokens(data.token, data.refreshToken);
       setToken(data.token);
       setIsLoggedIn(true);
-      fetchPortalData(data.token);
+      await fetchPortalData(data.token, false);
     } catch (e: any) {
       showAlert('error', 'Login Failed', e.message);
     } finally {
