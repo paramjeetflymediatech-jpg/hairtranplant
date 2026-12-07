@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Activity, Lock, Eye, EyeOff, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -17,6 +18,8 @@ function ResetPasswordForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   useEffect(() => {
     if (!token) {
@@ -33,6 +36,11 @@ function ResetPasswordForm() {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
+
     setError('');
     setIsLoading(true);
 
@@ -40,7 +48,7 @@ function ResetPasswordForm() {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, newPassword: password }),
+        body: JSON.stringify({ token, newPassword: password, turnstileToken }),
       });
 
       const data = await res.json();
@@ -52,6 +60,8 @@ function ResetPasswordForm() {
       setSuccess(true);
     } catch (err: any) {
       setError(err.message || 'An error occurred. Please try again.');
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } finally {
       setIsLoading(false);
     }
@@ -145,6 +155,18 @@ function ResetPasswordForm() {
                 </button>
               </div>
             </div>
+
+            <TurnstileWidget
+              action="reset_password"
+              theme="light"
+              resetTrigger={turnstileReset}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

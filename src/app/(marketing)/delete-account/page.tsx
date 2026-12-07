@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Trash2, AlertTriangle, CheckCircle, ArrowLeft } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 export default function DeleteAccountPage() {
   const [email, setEmail] = useState('');
@@ -10,9 +11,15 @@ export default function DeleteAccountPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
     setError('');
     setIsLoading(true);
 
@@ -21,7 +28,7 @@ export default function DeleteAccountPage() {
       const loginRes = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       });
 
       const loginData = await loginRes.json();
@@ -44,6 +51,8 @@ export default function DeleteAccountPage() {
       setSuccess(true);
     } catch (err: any) {
       setError(err.message || 'An error occurred during account deletion.');
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } finally {
       setIsLoading(false);
     }
@@ -126,6 +135,18 @@ export default function DeleteAccountPage() {
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-hidden focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
               />
             </div>
+
+            <TurnstileWidget
+              action="delete_account"
+              theme="light"
+              resetTrigger={turnstileReset}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

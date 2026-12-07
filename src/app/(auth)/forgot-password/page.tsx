@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Activity, Mail, ArrowRight, CheckCircle2, AlertTriangle } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -10,9 +11,15 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [debugLink, setDebugLink] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
     setIsLoading(true);
     setError('');
 
@@ -20,7 +27,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
 
       const data = await res.json();
@@ -35,6 +42,8 @@ export default function ForgotPasswordPage() {
       }
     } catch (err: any) {
       setError(err.message || 'An error occurred.');
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } finally {
       setIsLoading(false);
     }
@@ -101,6 +110,18 @@ export default function ForgotPasswordPage() {
                 />
               </div>
             </div>
+
+            <TurnstileWidget
+              action="forgot_password"
+              theme="light"
+              resetTrigger={turnstileReset}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

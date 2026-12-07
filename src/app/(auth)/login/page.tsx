@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Activity, Lock, Mail, ArrowRight, ShieldCheck, UserCheck } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,9 +12,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState('password123');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -21,7 +28,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       });
       const data = await res.json();
 
@@ -38,6 +45,8 @@ export default function LoginPage() {
       }
     } catch (err: any) {
       setError(err.message);
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } finally {
       setLoading(false);
     }
@@ -160,6 +169,18 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+
+            <TurnstileWidget
+              action="login"
+              theme="light"
+              resetTrigger={turnstileReset}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

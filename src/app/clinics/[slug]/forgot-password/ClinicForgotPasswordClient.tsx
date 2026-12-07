@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Mail, ArrowRight, CheckCircle2, AlertTriangle, ArrowLeft } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 interface ClinicData {
   name: string;
@@ -20,11 +21,17 @@ export default function ClinicForgotPasswordClient({ clinic }: { clinic: ClinicD
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [debugLink, setDebugLink] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const brandColor = clinic.themeColor || '#0d9488'; // fallback to teal
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
     setIsLoading(true);
     setError('');
 
@@ -32,7 +39,7 @@ export default function ClinicForgotPasswordClient({ clinic }: { clinic: ClinicD
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
 
       const data = await res.json();
@@ -47,6 +54,8 @@ export default function ClinicForgotPasswordClient({ clinic }: { clinic: ClinicD
       }
     } catch (err: any) {
       setError(err.message || 'An error occurred.');
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } finally {
       setIsLoading(false);
     }
@@ -135,6 +144,18 @@ export default function ClinicForgotPasswordClient({ clinic }: { clinic: ClinicD
                 />
               </div>
             </div>
+
+            <TurnstileWidget
+              action="forgot_password"
+              theme="light"
+              resetTrigger={turnstileReset}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setError('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
 
             <button
               type="submit"

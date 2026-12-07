@@ -26,6 +26,7 @@ import {
   FieldTimeOutlined
 } from '@ant-design/icons';
 import Swal from 'sweetalert2';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 interface ClinicData {
   name: string;
@@ -75,6 +76,10 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
   const [isGuest, setIsGuest] = useState(true);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [whatsappTracked, setWhatsappTracked] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [registerTurnstileToken, setRegisterTurnstileToken] = useState('');
+  const [registerTurnstileReset, setRegisterTurnstileReset] = useState(0);
 
   React.useEffect(() => {
     const checkSession = async () => {
@@ -216,6 +221,18 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      Swal.fire({
+        background: '#111827',
+        color: '#f3f4f6',
+        icon: 'warning',
+        title: 'Verification Required',
+        text: 'Please complete the security verification before submitting.',
+        confirmButtonColor: colorScheme.primary
+      });
+      return;
+    }
+
     setLoading(true);
 
     const answersSummary = `Traya Lifestyle Profile: Gender: ${gender}, Age: ${age}, Concern: ${thinningArea}, Hairfall Rate: ${fallSpeed}, Sleep: ${sleep}, Stress: ${stress}, Dandruff: ${dandruff || 'No'}, Diet: ${diet}, Genetic Factor: ${familyHistory}`;
@@ -239,12 +256,16 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
           phone,
           photos: photosPayload,
           notes: answersSummary,
-          clinicSlug: clinic.slug
+          clinicSlug: clinic.slug,
+          turnstileToken
         })
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to analyze');
+
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
 
       setResult(data.analysis);
       if (frontPhoto) setVisualizerPhoto(frontPhoto);
@@ -262,6 +283,8 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
         confirmButtonColor: colorScheme.primary
       });
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
       Swal.fire({
         background: '#111827',
         color: '#f3f4f6',
@@ -861,6 +884,17 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
                           });
                           return;
                         }
+                        if (isTurnstileEnabled && !registerTurnstileToken) {
+                          Swal.fire({
+                            background: '#111827',
+                            color: '#f3f4f6',
+                            icon: 'warning',
+                            title: 'Verification Required',
+                            text: 'Please complete the security verification before registering.',
+                            confirmButtonColor: colorScheme.primary
+                          });
+                          return;
+                        }
                         try {
                           const res = await fetch('/api/auth/register-patient', {
                             method: 'POST',
@@ -870,7 +904,8 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
                               email,
                               phone,
                               password: passwordInput,
-                              leadId: activeLeadId
+                              leadId: activeLeadId,
+                              turnstileToken: registerTurnstileToken
                             })
                           });
                           const data = await res.json();
@@ -888,6 +923,8 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
                             window.location.href = '/portal';
                           });
                         } catch (e: any) {
+                          setRegisterTurnstileToken('');
+                          setRegisterTurnstileReset((prev) => prev + 1);
                           Swal.fire({
                             background: '#111827',
                             color: '#f3f4f6',
@@ -902,6 +939,15 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
                       Register Patient Account
                     </Button>
                   </div>
+                  <TurnstileWidget
+                    action="register_patient"
+                    theme="dark"
+                    resetTrigger={registerTurnstileReset}
+                    onVerify={(token) => setRegisterTurnstileToken(token)}
+                    onExpire={() => setRegisterTurnstileToken('')}
+                    onError={() => setRegisterTurnstileToken('')}
+                    className="pt-1"
+                  />
                 </div>
               )}
 
@@ -1296,6 +1342,15 @@ export default function ClinicHairTestClient({ clinic }: { clinic: ClinicData })
                           size="large"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
+                        />
+                        <TurnstileWidget
+                          action="hair_test"
+                          theme="dark"
+                          resetTrigger={turnstileReset}
+                          onVerify={(token) => setTurnstileToken(token)}
+                          onExpire={() => setTurnstileToken('')}
+                          onError={() => setTurnstileToken('')}
+                          className="pt-2"
                         />
                       </div>
                     </div>

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { User, Patient, HairAnalysis, PatientPhoto, Lead, Clinic, ensureDbSynced } from '@/db/models';
 import { hashPassword, signToken, signRefreshToken, setAuthCookies } from '@/lib/auth';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export async function POST(req: NextRequest) {
   try {
     await ensureDbSynced();
-    const { name, email, password, phone, leadId } = await req.json();
+    const { name, email, password, phone, leadId, turnstileToken } = await req.json();
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: 'Name, email, and password are required' }, { status: 400 });

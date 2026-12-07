@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Mail, Phone, MapPin, Send, Loader2 } from 'lucide-react';
 import Swal from 'sweetalert2';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 export default function ContactPage() {
   const [name, setName] = useState('');
@@ -10,6 +11,8 @@ export default function ContactPage() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,13 +26,23 @@ export default function ContactPage() {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Verification Required',
+        text: 'Please complete the security verification before submitting.',
+        confirmButtonColor: '#0d9488',
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, clinicName, email, message }),
+        body: JSON.stringify({ name, clinicName, email, message, turnstileToken }),
       });
       const data = await res.json();
 
@@ -47,7 +60,11 @@ export default function ContactPage() {
       setClinicName('');
       setEmail('');
       setMessage('');
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
       Swal.fire({
         icon: 'error',
         title: 'Submission Failed',
@@ -138,6 +155,14 @@ export default function ContactPage() {
               className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs focus:outline-none focus:border-teal-500 font-semibold resize-none" 
             />
           </div>
+          <TurnstileWidget
+            action="contact"
+            theme="light"
+            resetTrigger={turnstileReset}
+            onVerify={(token) => setTurnstileToken(token)}
+            onExpire={() => setTurnstileToken('')}
+            onError={() => setTurnstileToken('')}
+          />
           <button 
             type="submit" 
             disabled={loading}

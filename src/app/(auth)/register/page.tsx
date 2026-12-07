@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Activity, ArrowRight, CheckCircle2, Building2, User, CreditCard, Sparkles } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,8 +17,14 @@ export default function RegisterPage() {
   const [plan, setPlan] = useState<'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE'>('PROFESSIONAL');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const handleRegister = async () => {
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification.');
+      return;
+    }
     setLoading(true);
     setError('');
 
@@ -25,7 +32,7 @@ export default function RegisterPage() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, clinicName, phone, plan }),
+        body: JSON.stringify({ name, email, password, clinicName, phone, plan, turnstileToken }),
       });
       const data = await res.json();
 
@@ -36,6 +43,8 @@ export default function RegisterPage() {
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.message);
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
       setStep(1);
     } finally {
       setLoading(false);
@@ -231,6 +240,18 @@ export default function RegisterPage() {
                   {plan === 'ENTERPRISE' && <CheckCircle2 className="w-5 h-5 text-teal-600 animate-scaleIn" />}
                 </div>
               </div>
+
+              <TurnstileWidget
+                action="register"
+                theme="light"
+                resetTrigger={turnstileReset}
+                onVerify={(token) => {
+                  setTurnstileToken(token);
+                  setError('');
+                }}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
 
               <div className="flex gap-3 pt-2">
                 <button

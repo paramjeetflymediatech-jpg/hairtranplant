@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { User, Clinic, ensureDbSynced } from '@/db/models';
 import { sendEmail } from '@/lib/email';
+import { requireTurnstile } from '@/lib/turnstile';
 import crypto from 'crypto';
 
 export async function POST(req: NextRequest) {
   try {
     await ensureDbSynced();
-    const { email } = await req.json();
+    const { email, turnstileToken } = await req.json();
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!email) {
       return NextResponse.json({ error: 'Email address is required.' }, { status: 400 });

@@ -26,6 +26,7 @@ import {
   LockOutlined
 } from '@ant-design/icons';
 import Swal from 'sweetalert2';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/auth/TurnstileWidget';
 
 // Detailed Norwood stage description map
 const norwoodStageDetails: Record<string, { title: string; description: string; symptoms: string[]; care: string }> = {
@@ -102,6 +103,10 @@ export default function HairTestPage() {
   const [password, setPassword] = useState('');
   const [registering, setRegistering] = useState(false);
   const [isWhatsappTracked, setIsWhatsappTracked] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [registerTurnstileToken, setRegisterTurnstileToken] = useState('');
+  const [registerTurnstileReset, setRegisterTurnstileReset] = useState(0);
 
   // Ant Design Custom Theme configuration (default teal theme for marketing)
   const themeConfig = {
@@ -230,6 +235,18 @@ export default function HairTestPage() {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      Swal.fire({
+        background: '#111827',
+        color: '#f3f4f6',
+        icon: 'warning',
+        title: 'Verification Required',
+        text: 'Please complete the security verification before submitting.',
+        confirmButtonColor: '#0d9488'
+      });
+      return;
+    }
+
     setLoading(true);
 
     const answersSummary = `Lifestyle Profile: Gender: ${gender}, Age: ${age}, Concern: ${thinningArea}, Hairfall Rate: ${fallSpeed}, Sleep: ${sleep}, Stress: ${stress}, Dandruff: ${dandruff || 'No'}, Diet: ${diet}, Genetic Factor: ${familyHistory}`;
@@ -254,13 +271,16 @@ export default function HairTestPage() {
           phone,
           photos: photosPayload,
           notes: answersSummary,
-          clinicSlug: 'asg-hair' // Auto target default ASG Hair Clinic
+          clinicSlug: 'asg-hair', // Auto target default ASG Hair Clinic
+          turnstileToken
         })
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to analyze');
 
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
       setResult(data.analysis);
       if (frontPhoto) setVisualizerPhoto(frontPhoto);
       setSubmittedLeadId(data.leadId);
@@ -276,6 +296,8 @@ export default function HairTestPage() {
         confirmButtonColor: '#0d9488'
       });
     } catch (err: any) {
+      setTurnstileToken('');
+      setTurnstileReset((prev) => prev + 1);
       Swal.fire({
         background: '#111827',
         color: '#f3f4f6',
@@ -377,6 +399,18 @@ export default function HairTestPage() {
       return;
     }
 
+    if (isTurnstileEnabled && !registerTurnstileToken) {
+      Swal.fire({
+        background: '#111827',
+        color: '#f3f4f6',
+        icon: 'warning',
+        title: 'Verification Required',
+        text: 'Please complete the security verification before creating your account.',
+        confirmButtonColor: '#0d9488'
+      });
+      return;
+    }
+
     setRegistering(true);
 
     try {
@@ -388,7 +422,8 @@ export default function HairTestPage() {
           email,
           password,
           phone,
-          leadId: submittedLeadId
+          leadId: submittedLeadId,
+          turnstileToken: registerTurnstileToken
         })
       });
 
@@ -406,6 +441,8 @@ export default function HairTestPage() {
         window.location.href = '/portal';
       });
     } catch (err: any) {
+      setRegisterTurnstileToken('');
+      setRegisterTurnstileReset((prev) => prev + 1);
       Swal.fire({
         background: '#111827',
         color: '#f3f4f6',
@@ -874,6 +911,15 @@ export default function HairTestPage() {
                       Create Account & Save
                     </Button>
                   </div>
+                  <TurnstileWidget
+                    action="register_patient"
+                    theme="dark"
+                    resetTrigger={registerTurnstileReset}
+                    onVerify={(token) => setRegisterTurnstileToken(token)}
+                    onExpire={() => setRegisterTurnstileToken('')}
+                    onError={() => setRegisterTurnstileToken('')}
+                    className="pt-1 max-w-md"
+                  />
                 </div>
               )}
 
@@ -1240,6 +1286,15 @@ export default function HairTestPage() {
                           size="large"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
+                        />
+                        <TurnstileWidget
+                          action="hair_test"
+                          theme="dark"
+                          resetTrigger={turnstileReset}
+                          onVerify={(token) => setTurnstileToken(token)}
+                          onExpire={() => setTurnstileToken('')}
+                          onError={() => setTurnstileToken('')}
+                          className="pt-2"
                         />
                       </div>
                     </div>

@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/email';
 import { Lead, Clinic } from '@/db/models';
+import { requireTurnstile } from '@/lib/turnstile';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const { name, clinicName, email, message } = await req.json();
+    const { name, clinicName, email, message, turnstileToken } = await req.json();
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!name || !email) {
       return NextResponse.json({ error: 'Name and Email are required' }, { status: 400 });

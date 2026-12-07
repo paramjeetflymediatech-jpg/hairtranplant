@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Lead, Clinic, Patient, HairAnalysis, PatientPhoto, ensureDbSynced } from '@/db/models';
 import { runAIHairAnalysis } from '@/lib/ai-engine';
 import { getSessionUser } from '@/lib/auth';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
     await ensureDbSynced();
-    const { name, email, phone, photos, notes: clientNotes, clinicSlug } = await req.json();
+    const { name, email, phone, photos, notes: clientNotes, clinicSlug, turnstileToken } = await req.json();
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!name || !email) {
       return NextResponse.json({ error: 'Name and Email are required' }, { status: 400 });
